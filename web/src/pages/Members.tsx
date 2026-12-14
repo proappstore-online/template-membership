@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
+import { navigate } from '@proappstore/sdk'
 import { Button } from '@proappstore/sdk/ui'
 import { app, batch, isMod, q, x, when, type Group, type Member } from '../api'
-import { Badge, Empty, GroupNav, Row, Section } from '../components'
+import { Badge, Empty, GroupNav, Link, Row, Section } from '../components'
 
 export function Members({ group }: { group: Group }) {
   const [members, setMembers] = useState<Member[]>([])
@@ -21,7 +22,7 @@ export function Members({ group }: { group: Group }) {
     if (!confirm(`Leave ${group.name}?`)) return
     const changed = await x('leave_group', { group_id: group.id })
     if (!changed) { setMsg('The last admin cannot leave — promote someone first.'); return }
-    location.hash = '#/'
+    navigate('/')
   }
 
   return (
@@ -42,7 +43,7 @@ export function Members({ group }: { group: Group }) {
           </Row>
         ))}
       </ul>
-      {isMod(group) ? <p className="mt-3 text-xs text-muted">Roles and join codes are managed in <a href={`#/group/${group.id}/admin`} className="text-accent hover:underline">Admin</a>.</p> : null}
+      {isMod(group) ? <p className="mt-3 text-xs text-muted">Roles and join codes are managed in <Link href={`/group/${group.id}/admin`} className="text-accent hover:underline">Admin</Link>.</p> : null}
       {msg ? <p role="alert" className="mt-3 text-sm text-danger">{msg}</p> : null}
     </Section>
   )

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { navigate, useLeaveGuard } from '@proappstore/sdk'
 import { Button, Input } from '@proappstore/sdk/ui'
 import { app, batch, slugify, GROUP } from '../api'
 import { Field, Section, TextArea } from '../components'
@@ -10,6 +11,7 @@ export function Onboarding() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const me = app.auth.user
+  useLeaveGuard(name !== '' || description !== '', `Leave without creating this ${GROUP.noun}?`)
 
   async function create(e: FormEvent) {
     e.preventDefault()
@@ -19,7 +21,7 @@ export function Onboarding() {
       const id = crypto.randomUUID()
       const [created] = await batch('create_group', { group_id: id, slug: `${slugify(name)}-${id.slice(0, 6)}`, name: name.trim(), description, display_name: me.name })
       if (!created) throw new Error('Nothing was created.')
-      location.hash = `#/group/${id}`
+      navigate(`/group/${id}`, { force: true }) // Saved, so do not ask.
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create')
     } finally {
@@ -34,7 +36,7 @@ export function Onboarding() {
     try {
       const [joined] = await batch('join_group_by_code', { code: code.trim(), display_name: me.name })
       if (!joined) throw new Error('That code is unknown, expired, used up — or you are already a member.')
-      location.hash = '#/'
+      navigate('/')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not join')
     } finally {

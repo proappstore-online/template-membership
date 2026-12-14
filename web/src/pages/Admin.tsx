@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useLeaveGuard } from '@proappstore/sdk'
 import { Button, Input } from '@proappstore/sdk/ui'
 import { app, batch, q, x, when, ROLES, type Group, type JoinCode, type Member } from '../api'
 import { Badge, Field, GroupNav, Row, Section, TextArea, selectClass } from '../components'
@@ -12,9 +13,11 @@ export function Admin({ group }: { group: Group }) {
   const [days, setDays] = useState('7')
   const [name, setName] = useState(group.name)
   const [description, setDescription] = useState(group.description)
+  const [dirty, setDirty] = useState(false)
   const [msg, setMsg] = useState('')
   const me = app.auth.user?.id
   const admin = group.role === 'admin'
+  useLeaveGuard(dirty, 'Leave without saving the settings?')
 
   const load = useCallback(async () => {
     setMembers(await q<Member>('list_members', { group_id: group.id }))
@@ -39,6 +42,7 @@ export function Admin({ group }: { group: Group }) {
   async function save(e: FormEvent) {
     e.preventDefault()
     const [changed] = await batch('update_group', { group_id: group.id, name: name.trim(), description, avatar_url: group.avatar_url })
+    if (changed) setDirty(false)
     setMsg(changed ? 'Saved.' : 'Only admins edit the group.')
   }
 
@@ -79,8 +83,8 @@ export function Admin({ group }: { group: Group }) {
 
       <h2 className="display-font mt-8 text-lg font-semibold text-ink">Settings</h2>
       <form onSubmit={save} className="mt-2 max-w-md space-y-3">
-        <Field label="Name"><Input aria-label="Group name" required value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <Field label="Description"><TextArea aria-label="Description" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
+        <Field label="Name"><Input aria-label="Group name" required value={name} onChange={(e) => { setName(e.target.value); setDirty(true) }} /></Field>
+        <Field label="Description"><TextArea aria-label="Description" rows={3} value={description} onChange={(e) => { setDescription(e.target.value); setDirty(true) }} /></Field>
         <Button type="submit" variant="secondary">Save</Button>
       </form>
       {msg ? <p role="status" className="mt-3 text-sm text-ink">{msg}</p> : null}

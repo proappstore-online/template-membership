@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { navigate, useLeaveGuard } from '@proappstore/sdk'
 import { Button, Input, Modal } from '@proappstore/sdk/ui'
 import { app, batch, isMod, q, when, toLocalInput, type Event, type Group, type Rsvp } from '../api'
-import { Badge, Empty, Field, GroupNav, Row, Section, TextArea } from '../components'
+import { Badge, Empty, Field, GroupNav, Link, Row, Section, TextArea } from '../components'
 
 type Draft = { title: string; description: string; location: string; starts_at: string; ends_at: string; capacity: string }
 const EMPTY: Draft = { title: '', description: '', location: '', starts_at: '', ends_at: '', capacity: '' }
@@ -9,7 +10,9 @@ const EMPTY: Draft = { title: '', description: '', location: '', starts_at: '', 
 function EventForm({ group, initial, eventId, onDone }: { group: Group; initial: Draft; eventId?: string; onDone: () => void }) {
   const [d, setD] = useState<Draft>(initial)
   const [error, setError] = useState('')
-  const set = (patch: Partial<Draft>) => setD((prev) => ({ ...prev, ...patch }))
+  const [dirty, setDirty] = useState(false)
+  const set = (patch: Partial<Draft>) => { setD((prev) => ({ ...prev, ...patch })); setDirty(true) }
+  useLeaveGuard(dirty, 'Leave without saving this event?')
   async function submit(e: FormEvent) {
     e.preventDefault()
     const params = {
@@ -56,7 +59,7 @@ export function Events({ group }: { group: Group }) {
         {rows.map((e) => (
           <Row key={e.id}>
             <div>
-              <a href={`#/group/${group.id}/events/${e.id}`} className="font-semibold text-ink hover:underline">{e.title}</a>
+              <Link href={`/group/${group.id}/events/${e.id}`} className="font-semibold text-ink hover:underline">{e.title}</Link>
               <p className="text-xs text-muted">{when(e.starts_at)}{e.location ? ` · ${e.location}` : ''} · {e.going_count} going{e.capacity ? ` of ${e.capacity}` : ''}{e.waitlist_count ? ` · ${e.waitlist_count} waitlisted` : ''}</p>
             </div>
             {e.my_status ? <Badge value={e.my_status} /> : null}
@@ -95,7 +98,7 @@ export function EventDetail({ group, eventId }: { group: Group; eventId: string 
   async function remove() {
     if (!confirm('Delete this event and its RSVPs?')) return
     const changes = await batch('delete_event', { id: eventId, group_id: group.id })
-    if (changes[1]) location.hash = `#/group/${group.id}/events`
+    if (changes[1]) navigate(`/group/${group.id}/events`)
     else setMsg('Not allowed.')
   }
 
@@ -108,7 +111,7 @@ export function EventDetail({ group, eventId }: { group: Group; eventId: string 
         {event.my_status !== 'going' && event.my_status !== 'waitlist' ? <Button onClick={() => rsvp('going')}>{event.capacity && event.going_count >= event.capacity ? 'Join the waitlist' : "I'm going"}</Button> : <Button variant="secondary" onClick={() => rsvp('not_going')}>Can't make it</Button>}
         {mayEdit ? <Button variant="ghost" onClick={() => setEditing(true)}>Edit</Button> : null}
         {mayEdit ? <Button variant="danger" onClick={remove}>Delete</Button> : null}
-        <a href={`#/group/${group.id}/events`} className="self-center text-sm text-muted hover:underline">All events</a>
+        <Link href={`/group/${group.id}/events`} className="self-center text-sm text-muted hover:underline">All events</Link>
       </div>
       {msg ? <p role="alert" className="mt-2 text-sm text-danger">{msg}</p> : null}
 

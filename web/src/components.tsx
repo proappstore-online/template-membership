@@ -1,7 +1,21 @@
-import type { ReactNode, TextareaHTMLAttributes } from 'react'
+import type { AnchorHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
+import { navigate, useDocumentTitle } from '@proappstore/sdk'
 import type { Group } from './api'
 
+/** A real link, so it can be copied or opened in a new tab; an ordinary click does not load the page again. */
+export function Link({ href, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
+  return (
+    <a href={href} {...rest} onClick={(e) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      e.preventDefault()
+      navigate(href)
+    }} />
+  )
+}
+
+/** A screen: its heading, and its name in the browser tab. */
 export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  useDocumentTitle(`${title} — APPNAME`)
   return (
     <section className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
       <div className="mb-4 flex items-end justify-between gap-4">
@@ -56,14 +70,14 @@ export function Row({ children }: { children: ReactNode }) {
   return <li className="flex flex-wrap items-center justify-between gap-3 rounded-pas-sm border border-line p-3">{children}</li>
 }
 
-/** Sub-navigation of one group; the id travels in the hash, membership is re-checked by every action. */
+/** Sub-navigation of one group; the id travels in the address, membership is re-checked by every action. */
 export function GroupNav({ group, current }: { group: Group; current: string }) {
   const tabs: [string, string][] = [['', 'Home'], ['members', 'Members'], ['events', 'Events'], ['messages', 'Thread'], ['activity', 'Activity']]
   if (group.role === 'admin' || group.role === 'moderator') tabs.push(['admin', 'Admin'])
   return (
     <nav aria-label={`${group.name} sections`} className="mb-4 flex gap-3 overflow-x-auto border-b border-line text-sm">
       {tabs.map(([seg, label]) => (
-        <a key={seg} href={`#/group/${group.id}${seg ? `/${seg}` : ''}`} className={`whitespace-nowrap border-b-2 px-1 pb-2 font-medium ${current === seg ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}>{label}</a>
+        <Link key={seg} href={`/group/${group.id}${seg ? `/${seg}` : ''}`} className={`whitespace-nowrap border-b-2 px-1 pb-2 font-medium ${current === seg ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}>{label}</Link>
       ))}
     </nav>
   )

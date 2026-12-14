@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { NavBar, AppShell, type NavItem } from '@proappstore/sdk'
+import { AppShell, matchRoute, navigate, useRoute, type NavItem } from '@proappstore/sdk'
+import { UpdateNotice } from '@proappstore/sdk/ui'
 import { app, q, type Group } from './api'
 import { Landing } from './pages/Landing'
 import { Onboarding } from './pages/Onboarding'
@@ -11,82 +12,54 @@ import { Activity } from './pages/Activity'
 import { Profile } from './pages/Profile'
 import { Admin } from './pages/Admin'
 import { Moderation } from './pages/Moderation'
-import { Empty, Section } from './components'
+import { Empty, Link, Section } from './components'
 
-type GroupPage = 'home' | 'members' | 'events' | 'messages' | 'activity' | 'admin'
-
-export type Route =
-  | { name: 'landing' }
-  | { name: 'onboarding' }
-  | { name: 'profile' }
-  | { name: 'moderation' }
-  | { name: 'group'; id: string; page: GroupPage }
-  | { name: 'event'; id: string; eventId: string }
-
-function parseHash(): Route {
-  const h = location.hash
-  let m = h.match(/^#\/group\/([\w:-]+)\/events\/([\w:-]+)$/)
-  if (m) return { name: 'event', id: m[1]!, eventId: m[2]! }
-  m = h.match(/^#\/group\/([\w:-]+)(?:\/(members|events|messages|activity|admin))?$/)
-  if (m) return { name: 'group', id: m[1]!, page: (m[2] as GroupPage | undefined) ?? 'home' }
-  if (h === '#/onboarding') return { name: 'onboarding' }
-  if (h === '#/profile') return { name: 'profile' }
-  if (h === '#/moderation') return { name: 'moderation' }
-  return { name: 'landing' }
-}
-
-function useRoute(): Route {
-  const [route, setRoute] = useState<Route>(parseHash)
-  useEffect(() => {
-    const onHash = () => setRoute(parseHash())
-    addEventListener('hashchange', onHash)
-    return () => removeEventListener('hashchange', onHash)
-  }, [])
-  useEffect(() => {
-    const title = route.name === 'group' ? route.page : route.name
-    document.title = `${title[0]!.toUpperCase() + title.slice(1)} — APPNAME`
-    window.scrollTo(0, 0)
-  }, [route])
-  return route
-}
+/** The app's screens. AppShell renders them as its main navigation (<nav aria-label="Main">). */
+const NAV: NavItem[] = [
+  { label: 'My groups', href: '/' },
+  { label: 'Create or join', href: '/onboarding' },
+  { label: 'Profile', href: '/profile' },
+]
 
 export default function App() {
   return (
-    <AppShell
-      app={app}
-      appName="APPNAME"
-      branding="app"
-      nav={NAV}
-      renderNav={({ items }) => <HashNav items={items} />}
-    >
-      <div className="flex-1"><Routed /></div>
-    </AppShell>
+    <>
+      <AppShell app={app} appName="APPNAME" branding="app" nav={NAV} onNavigate={navigate}>
+        <Screens />
+      </AppShell>
+      <UpdateNotice />
+    </>
   )
 }
 
-function Routed() {
-  const route = useRoute()
-  switch (route.name) {
-    case 'landing': return <Landing />
-    case 'onboarding': return <Onboarding />
-    case 'profile': return <Profile />
-    case 'moderation': return <Moderation />
-    case 'event': return <WithGroup id={route.id}>{(g) => <EventDetail group={g} eventId={route.eventId} />}</WithGroup>
-    case 'group': return (
-      <WithGroup id={route.id}>
-        {(g) => {
-          switch (route.page) {
-            case 'home': return <GroupHome group={g} />
-            case 'members': return <Members group={g} />
-            case 'events': return <Events group={g} />
-            case 'messages': return <Messages group={g} />
-            case 'activity': return <Activity group={g} />
-            case 'admin': return <Admin group={g} />
-          }
-        }}
-      </WithGroup>
-    )
+function Screens() {
+  const { path } = useRoute()
+  if (path === '/') return <Landing />
+  if (path === '/onboarding') return <Onboarding />
+  if (path === '/profile') return <Profile />
+  if (path === '/moderation') return <Moderation />
+  const group = matchRoute('/group/:id', path) ?? matchRoute('/group/:id/:page', path) ?? matchRoute('/group/:id/events/:eventId', path)
+  if (group) return <WithGroup key={group.id} id={group.id}>{(g) => <GroupScreens group={g} />}</WithGroup>
+  return <NotFound />
+}
+
+function GroupScreens({ group }: { group: Group }) {
+  const { path } = useRoute()
+  const event = matchRoute('/group/:id/events/:eventId', path)
+  if (event) return <EventDetail key={event.eventId} group={group} eventId={event.eventId} />
+  switch (matchRoute('/group/:id/:page', path)?.page) {
+    case undefined: return <GroupHome group={group} />
+    case 'members': return <Members group={group} />
+    case 'events': return <Events group={group} />
+    case 'messages': return <Messages group={group} />
+    case 'activity': return <Activity group={group} />
+    case 'admin': return <Admin group={group} />
+    default: return <NotFound />
   }
+}
+
+function NotFound() {
+  return <Section title="Page not found"><Link href="/" className="text-accent underline">Go to my groups</Link></Section>
 }
 
 /** Loads the group the route names; a non-member gets an empty state, never a page. */
@@ -96,26 +69,4 @@ function WithGroup({ id, children }: { id: string; children: (g: Group) => React
   if (group === undefined) return <Section title="Loading…"><p className="text-sm text-muted">One moment.</p></Section>
   if (group === null) return <Section title="Not a member"><Empty title="You are not in this group" description="Ask for a join code, or go back to your groups." /></Section>
   return <>{children(group)}</>
-}
-
-/** The app's screens. AppShell renders them as its main navigation (<nav aria-label="Main">). */
-const NAV: NavItem[] = [
-  { label: 'My groups', href: '#/' },
-  { label: 'Create or join', href: '#/onboarding' },
-  { label: 'Profile', href: '#/profile' },
-]
-
-/** AppShell's NavBar, marking the current screen: this app routes by hash, the NavBar by default by path. */
-function HashNav({ items }: { items: NavItem[] }) {
-  const [hash, setHash] = useState(currentHash)
-  useEffect(() => {
-    const onHash = () => setHash(currentHash())
-    addEventListener('hashchange', onHash)
-    return () => removeEventListener('hashchange', onHash)
-  }, [])
-  return <NavBar items={items} currentPath={hash} />
-}
-
-function currentHash(): string {
-  return (location.hash || '#/').split('?')[0]!
 }

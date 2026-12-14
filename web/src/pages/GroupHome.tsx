@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { q, when, type Activity, type Event, type Group, type Message } from '../api'
-import { GroupNav, Section } from '../components'
+import { GroupNav, Link, Section } from '../components'
 
 export function GroupHome({ group }: { group: Group }) {
   const [events, setEvents] = useState<Event[]>([])
@@ -23,7 +23,7 @@ export function GroupHome({ group }: { group: Group }) {
         <div>
           <h2 className="display-font text-lg font-semibold text-ink">Next up</h2>
           {events.length === 0 ? <p className="mt-1 text-sm text-muted">No upcoming events.</p> : (
-            <ul className="mt-1 space-y-1 text-sm">{events.map((e) => <li key={e.id}><a href={`#/group/${group.id}/events/${e.id}`} className="font-medium text-ink hover:underline">{e.title}</a> <span className="text-muted">· {when(e.starts_at)}</span></li>)}</ul>
+            <ul className="mt-1 space-y-1 text-sm">{events.map((e) => <li key={e.id}><Link href={`/group/${group.id}/events/${e.id}`} className="font-medium text-ink hover:underline">{e.title}</Link> <span className="text-muted">· {when(e.starts_at)}</span></li>)}</ul>
           )}
         </div>
         <div>
@@ -31,7 +31,7 @@ export function GroupHome({ group }: { group: Group }) {
           {messages.length === 0 ? <p className="mt-1 text-sm text-muted">Quiet so far.</p> : (
             <ul className="mt-1 space-y-1 text-sm">{messages.map((m) => <li key={m.id}><strong className="text-ink">{m.display_name ?? m.user_id}</strong> <span className="text-muted">{m.content.slice(0, 80)}</span></li>)}</ul>
           )}
-          <a href={`#/group/${group.id}/messages`} className="mt-1 inline-block text-xs text-accent hover:underline">Open the thread</a>
+          <Link href={`/group/${group.id}/messages`} className="mt-1 inline-block text-xs text-accent hover:underline">Open the thread</Link>
         </div>
         <div>
           <h2 className="display-font text-lg font-semibold text-ink">Activity</h2>
